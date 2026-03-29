@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Oasis EOD</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: #F8F9FA;
+      color: #1A1A1A;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #fff;
+      border-bottom: 1px solid #E0E0E0;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-logo {
+      max-width: 36px;
+      height: auto;
+    }
+
+    .header h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #666;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      background: #DDD;
+      border-radius: 10px;
+      transition: background 0.2s;
+    }
+
+    .toggle-switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+
+    .toggle-input { display: none; }
+
+    .toggle-input:checked + .toggle-label .toggle-switch {
+      background: #1A1A1A;
+    }
+
+    .toggle-input:checked + .toggle-label .toggle-switch::after {
+      transform: translateX(16px);
+    }
+
+    .btn-refresh {
+      background: #1A1A1A;
+      color: #fff;
+      border: none;
+      padding: 8px 20px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .btn-refresh:hover { opacity: 0.85; }
+    .btn-refresh:disabled { opacity: 0.4; cursor: default; }
+
+    /* ── Main ── */
+    .main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 32px 24px 80px;
+    }
+
+    /* ── States ── */
+    .state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 80px 24px;
+      text-align: center;
+      color: #666;
+      font-size: 15px;
+    }
+
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid #E0E0E0;
+      border-top-color: #1A1A1A;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin-bottom: 16px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .state-error { color: #C62828; }
+
+    /* ── Client group ── */
+    .client-group {
+      margin-bottom: 36px;
+    }
+
+    .client-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+      padding-left: 4px;
+    }
+
+    .client-summary {
+      font-size: 12px;
+      color: #888;
+      padding-left: 4px;
+      margin-bottom: 16px;
+    }
+
+    .status-section {
+      margin-bottom: 20px;
+    }
+
+    .status-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #999;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 8px;
+      padding-left: 4px;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+      padding: 20px 24px;
+      margin-bottom: 12px;
+    }
+
+    .card-archived {
+      opacity: 0.5;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+
+    .card-title {
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .card-description {
+      font-size: 13px;
+      color: #888;
+      margin-bottom: 16px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.6;
+    }
+
+    .badge-simple  { background: #E8F5E9; color: #2E7D32; }
+    .badge-mitjana { background: #E3F2FD; color: #1565C0; }
+    .badge-complexa { background: #FFF3E0; color: #E65100; }
+    .badge-molt-complexa { background: #FFEBEE; color: #C62828; }
+    .badge-completat { background: #E8F5E9; color: #2E7D32; }
+
+    .badge-resp {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #F0F0F0;
+      color: #333;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    /* ── Sections ── */
+    .card-section {
+      margin-bottom: 14px;
+    }
+
+    .card-section:last-child { margin-bottom: 0; }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      margin-bottom: 6px;
+    }
+
+    .section-list {
+      list-style: none;
+      padding: 0;
+    }
+
+    .section-list li {
+      position: relative;
+      padding-left: 14px;
+      font-size: 14px;
+      color: #333;
+      margin-bottom: 3px;
+    }
+
+    .section-list li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 8px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #CCC;
+    }
+
+    /* ── Details toggle ── */
+    .card-details {
+      border: none;
+      margin-top: 4px;
+    }
+
+    .card-details summary {
+      font-size: 13px;
+      font-weight: 600;
+      color: #1565C0;
+      cursor: pointer;
+      list-style: none;
+      user-select: none;
+      padding: 6px 0;
+    }
+
+    .card-details summary::-webkit-details-marker { display: none; }
+
+    .card-details summary::before {
+      content: '+ ';
+    }
+
+    .card-details[open] summary::before {
+      content: '- ';
+    }
+
+    .card-details-content {
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* ── Card footer ── */
+    .card-footer {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid #F0F0F0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-date {
+      font-size: 12px;
+      color: #999;
+    }
+
+    .btn-archive {
+      background: none;
+      border: 1px solid #DDD;
+      padding: 4px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #888;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-archive:hover {
+      border-color: #999;
+      color: #555;
+    }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      top: 72px;
+      right: 24px;
+      z-index: 200;
+      background: #1A1A1A;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ── Login ── */
+    .login-screen {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .login-card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+      padding: 40px 36px;
+      width: 100%;
+      max-width: 360px;
+      text-align: center;
+    }
+
+    .login-logo {
+      display: block;
+      max-width: 120px;
+      height: auto;
+      margin: 0 auto 16px;
+    }
+
+    .login-title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      margin-bottom: 28px;
+    }
+
+    .login-input {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid #DDD;
+      border-radius: 12px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .login-input:focus { border-color: #1A1A1A; }
+
+    .login-btn {
+      width: 100%;
+      margin-top: 16px;
+      background: #1A1A1A;
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .login-btn:hover { opacity: 0.85; }
+
+    .login-error {
+      margin-top: 14px;
+      font-size: 13px;
+      color: #C62828;
+      min-height: 20px;
+    }
+
+    .hidden { display: none !important; }
+
+    /* ── Footer ── */
+    .footer-note {
+      text-align: center;
+      font-size: 13px;
+      color: #999;
+      padding: 24px;
+      max-width: 600px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 600px) {
+      .header { padding: 12px 16px; }
+      .header-actions { gap: 10px; }
+      .toggle-label span { display: none; }
+      .main { padding: 20px 16px 80px; }
+      .card { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Login -->
+  <div class="login-screen" id="loginScreen">
+    <div class="login-card">
+      <img src="assets/LOGO OASIS.png" alt="Oasis Automation" class="login-logo">
+      <div class="login-title">EOD</div>
+      <input class="login-input" id="loginPassword" type="password" placeholder="Contrasenya" autofocus>
+      <button class="login-btn" id="loginBtn" onclick="handleLogin()">Entrar</button>
+      <div class="login-error" id="loginError"></div>
+    </div>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="dashboard" class="hidden">
+    <header class="header">
+      <div class="header-brand">
+        <img src="assets/LOGO OASIS.png" alt="Oasis Automation" class="header-logo">
+        <h1>EOD</h1>
+      </div>
+      <div class="header-actions">
+        <input type="checkbox" id="toggleArxivats" class="toggle-input" onchange="toggleArxivats()">
+        <label for="toggleArxivats" class="toggle-label">
+          <div class="toggle-switch"></div>
+          <span>Mostrar arxivats</span>
+        </label>
+        <button class="btn-refresh" id="btnRefresh" onclick="loadData()">Actualitzar</button>
+      </div>
+    </header>
+
+    <main class="main" id="content"></main>
+
+    <footer class="footer-note">
+      Estimaci&oacute; d'hores: funcionalitat en desenvolupament.
+      Cal calibrar amb dades reals de velocitat de l'equip.
+    </footer>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxazDItl_oR50h1-Yojc7ryvwLOtNoociBAlWnXCeLC1NcM9r_L3sTeUWME2X_lmCxjUQ/exec';
+    var TOKEN = '8818754bdd84239100422531431a1a5f06a4332ab18a14074a496c5936b0daf5';
+    var DASHBOARD_PASSWORD = 'quininot';
+    var MOCK_MODE = false;
+
+    var currentData = [];
+    var showArxivats = false;
+
+    function loadMockData() {
+      return [
+        {
+          "client": "Macad\u00e0mia Perruqueria",
+          "projecte": "Bot WhatsApp recordatoris",
+          "responsable": "Dani",
+          "complexitat_restant": "Complexa",
+          "avan\u00e7at_avui": "- Migraci\u00f3 a Chakra HQ completada\n- Sistema d'aprovaci\u00f3 via Telegram implementat\n- Deploy a Railway fet",
+          "seguents_passos": "- Activar bot en mode live\n- Verificar que arriben els recordatoris",
+          "passos_fins_finalitzar": "- Activar mode live\n- Test amb client real\n- Documentar el sistema\n- Entregar a Montse",
+          "constraints": "- Pendent aprovaci\u00f3 Meta templates",
+          "last_update": "28/03/2026",
+          "descripcio": "Bot que envia recordatoris de cita per WhatsApp",
+          "estat": "En curs",
+          "arxivat": "No"
+        },
+        {
+          "client": "Macad\u00e0mia Perruqueria",
+          "projecte": "macadamia-social",
+          "responsable": "Senda",
+          "complexitat_restant": "Mitjana",
+          "avan\u00e7at_avui": "- Protocol Pre-Launch completat\n- 11 vulnerabilitats resoltes\n- PDF d'entrega creat",
+          "seguents_passos": "- Prova real de publicaci\u00f3\n- Entregar sistema a clienta",
+          "passos_fins_finalitzar": "- Prova real de publicaci\u00f3\n- Entrega del sistema\n- Meta Business Verification",
+          "constraints": "- Meta Business Verification pendent\n- Meta Insights API deprecada",
+          "last_update": "28/03/2026",
+          "descripcio": "Automatitza les publicacions a xarxes socials",
+          "estat": "En curs",
+          "arxivat": "No"
+        },
+        {
+          "client": "Macad\u00e0mia Perruqueria",
+          "projecte": "Bot ressenyes Google",
+          "responsable": "Dani",
+          "complexitat_restant": "Simple",
+          "avan\u00e7at_avui": "",
+          "seguents_passos": "",
+          "passos_fins_finalitzar": "",
+          "constraints": "",
+          "last_update": "15/03/2026",
+          "descripcio": "Bot que demana ressenyes de Google despr\u00e9s de cada cita",
+          "estat": "Completat",
+          "arxivat": "No"
+        },
+        {
+          "client": "Oasis Automation",
+          "projecte": "Sistema EOD",
+          "responsable": "Dani",
+          "complexitat_restant": "Mitjana",
+          "avan\u00e7at_avui": "- Apps Script desplegat\n- Dashboard creat\n- Login implementat",
+          "seguents_passos": "- Pujar a GitHub Pages\n- Construir bot Telegram",
+          "passos_fins_finalitzar": "- Pujar a GitHub Pages\n- Bot Telegram\n- Test real complet\n- Afegir Senda al sistema",
+          "constraints": "",
+          "last_update": "28/03/2026",
+          "descripcio": "Sistema intern de seguiment diari de projectes",
+          "estat": "En curs",
+          "arxivat": "No"
+        },
+        {
+          "client": "Oasis Automation",
+          "projecte": "Web corporativa",
+          "responsable": "Senda",
+          "complexitat_restant": "Simple",
+          "avan\u00e7at_avui": "",
+          "seguents_passos": "",
+          "passos_fins_finalitzar": "",
+          "constraints": "",
+          "last_update": "10/03/2026",
+          "descripcio": "Web corporativa d'Oasis Automation",
+          "estat": "Completat",
+          "arxivat": "S\u00ed"
+        }
+      ];
+    }
+
+    /* ── Login ── */
+    function handleLogin() {
+      var input = document.getElementById('loginPassword');
+      var error = document.getElementById('loginError');
+
+      if (input.value === DASHBOARD_PASSWORD) {
+        sessionStorage.setItem('eod_auth', '1');
+        showDashboard();
+      } else {
+        error.textContent = 'Contrasenya incorrecta';
+        input.value = '';
+        input.focus();
+      }
+    }
+
+    function showDashboard() {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('dashboard').classList.remove('hidden');
+      loadData();
+    }
+
+    document.getElementById('loginPassword').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') handleLogin();
+    });
+
+    /* ── Init ── */
+    if (sessionStorage.getItem('eod_auth') === '1') {
+      showDashboard();
+    }
+
+    /* ── Toggle arxivats ── */
+    function toggleArxivats() {
+      showArxivats = document.getElementById('toggleArxivats').checked;
+      renderFromCache();
+    }
+
+    function renderFromCache() {
+      var content = document.getElementById('content');
+      if (currentData.length === 0) {
+        content.innerHTML = renderEmpty();
+      } else {
+        content.innerHTML = renderDashboard(currentData);
+      }
+    }
+
+    /* ── Load data ── */
+    function loadData() {
+      var btn = document.getElementById('btnRefresh');
+      var content = document.getElementById('content');
+
+      if (MOCK_MODE) {
+        currentData = loadMockData();
+        renderFromCache();
+        return;
+      }
+
+      btn.disabled = true;
+      content.innerHTML = renderLoading();
+
+      fetch(ENDPOINT + '?token=' + encodeURIComponent(TOKEN))
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+          btn.disabled = false;
+          if (data && data.ok === false) {
+            content.innerHTML = renderError(data.error || 'Error desconegut del servidor.');
+            return;
+          }
+          if (!Array.isArray(data) || data.length === 0) {
+            currentData = [];
+            content.innerHTML = renderEmpty();
+            return;
+          }
+          currentData = data;
+          renderFromCache();
+        })
+        .catch(function() {
+          btn.disabled = false;
+          content.innerHTML = renderError('Error connectant amb el Sheet. Comprova la connexi\u00f3 i torna-ho a intentar.');
+        });
+    }
+
+    /* ── States ── */
+    function renderLoading() {
+      return '<div class="state"><div class="spinner"></div>Carregant projectes...</div>';
+    }
+
+    function renderEmpty() {
+      return '<div class="state">No hi ha projectes actius avui.</div>';
+    }
+
+    function renderError(msg) {
+      return '<div class="state state-error">' + escapeHtml(msg) + '</div>';
+    }
+
+    /* ── Dashboard ── */
+    function renderDashboard(projects) {
+      var groups = {};
+      var order = [];
+
+      for (var i = 0; i < projects.length; i++) {
+        var p = projects[i];
+        var client = p.client || 'Sense client';
+        if (!groups[client]) {
+          groups[client] = { enCurs: [], completats: [], arxivats: [] };
+          order.push(client);
+        }
+
+        var isArxivat = (p.arxivat || '').trim().toLowerCase() === 's\u00ed' || (p.arxivat || '').trim().toLowerCase() === 'si';
+        var isCompletat = (p.estat || '').trim().toLowerCase() === 'completat';
+
+        if (isArxivat) {
+          groups[client].arxivats.push(p);
+        } else if (isCompletat) {
+          groups[client].completats.push(p);
+        } else {
+          groups[client].enCurs.push(p);
+        }
+      }
+
+      var html = '';
+      for (var g = 0; g < order.length; g++) {
+        var client = order[g];
+        var group = groups[client];
+
+        var hasVisible = group.enCurs.length > 0 || group.completats.length > 0;
+        var hasArxivats = group.arxivats.length > 0;
+
+        if (!hasVisible && (!hasArxivats || !showArxivats)) continue;
+
+        html += '<section class="client-group">';
+        html += '<div class="client-name">' + escapeHtml(client) + '</div>';
+        html += renderClientSummary(group);
+
+        if (group.enCurs.length > 0) {
+          html += '<div class="status-section">';
+          html += '<div class="status-label">En curs</div>';
+          for (var j = 0; j < group.enCurs.length; j++) {
+            html += renderCardEnCurs(group.enCurs[j]);
+          }
+          html += '</div>';
+        }
+
+        if (group.completats.length > 0) {
+          html += '<div class="status-section">';
+          html += '<div class="status-label">Completats</div>';
+          for (var j = 0; j < group.completats.length; j++) {
+            html += renderCardCompletat(group.completats[j]);
+          }
+          html += '</div>';
+        }
+
+        if (showArxivats && hasArxivats) {
+          html += '<div class="status-section">';
+          html += '<div class="status-label">Arxivats</div>';
+          for (var j = 0; j < group.arxivats.length; j++) {
+            html += renderCardArxivat(group.arxivats[j]);
+          }
+          html += '</div>';
+        }
+
+        html += '</section>';
+      }
+
+      if (html === '') return renderEmpty();
+      return html;
+    }
+
+    /* ── Client summary ── */
+    var COMPLEXITAT_ORDER = { 'molt complexa': 4, 'complexa': 3, 'mitjana': 2, 'simple': 1 };
+
+    function renderClientSummary(group) {
+      var nEnCurs = group.enCurs.length;
+      var nCompletats = group.completats.length;
+
+      var parts = [];
+      parts.push(nEnCurs + ' en curs');
+      parts.push(nCompletats + ' completat' + (nCompletats !== 1 ? 's' : ''));
+
+      return '<div class="client-summary">' + escapeHtml(parts.join(' \u00b7 ')) + '</div>';
+    }
+
+    /* ── Card: En curs ── */
+    function renderCardEnCurs(p) {
+      var html = '<article class="card">';
+
+      html += '<div class="card-header">';
+      html += '<span class="card-title">' + escapeHtml(p.projecte || '') + '</span>';
+      html += renderBadgeComplexitat(p.complexitat_restant || '');
+      html += renderBadgeResp(p.responsable || '');
+      html += '</div>';
+
+      if (p.descripcio) {
+        html += '<div class="card-description">' + escapeHtml(p.descripcio) + '</div>';
+      }
+
+      var avancat = textToList(p.avan\u00e7at_avui || p.avancat_avui || '');
+      if (avancat.length > 0) {
+        html += '<div class="card-section">';
+        html += '<div class="section-label">Avan\u00e7at avui</div>';
+        html += renderList(avancat);
+        html += '</div>';
+      }
+
+      var seguents = textToList(p.seguents_passos || '');
+      if (seguents.length > 0) {
+        html += '<div class="card-section">';
+        html += '<div class="section-label">Seg\u00fcents passos</div>';
+        html += renderList(seguents.slice(0, 3));
+        html += '</div>';
+      }
+
+      var passos = textToList(p.passos_fins_finalitzar || '');
+      var constraints = textToList(p.constraints || '');
+
+      if (passos.length > 0 || constraints.length > 0) {
+        html += '<details class="card-details">';
+        html += '<summary>Veure tot</summary>';
+        html += '<div class="card-details-content">';
+        if (passos.length > 0) {
+          html += '<div class="card-section">';
+          html += '<div class="section-label">Passos fins finalitzar</div>';
+          html += renderList(passos);
+          html += '</div>';
+        }
+        if (constraints.length > 0) {
+          html += '<div class="card-section">';
+          html += '<div class="section-label">Constraints</div>';
+          html += renderList(constraints);
+          html += '</div>';
+        }
+        html += '</div></details>';
+      }
+
+      html += renderCardFooter(p, 'arxivar');
+      html += '</article>';
+      return html;
+    }
+
+    /* ── Card: Completat ── */
+    function renderCardCompletat(p) {
+      var html = '<article class="card">';
+
+      html += '<div class="card-header">';
+      html += '<span class="card-title">' + escapeHtml(p.projecte || '') + '</span>';
+      html += '<span class="badge badge-completat">Completat</span>';
+      html += renderBadgeResp(p.responsable || '');
+      html += '</div>';
+
+      if (p.descripcio) {
+        html += '<div class="card-description">' + escapeHtml(p.descripcio) + '</div>';
+      }
+
+      html += renderCardFooter(p, 'arxivar');
+      html += '</article>';
+      return html;
+    }
+
+    /* ── Card: Arxivat ── */
+    function renderCardArxivat(p) {
+      var html = '<article class="card card-archived">';
+
+      var isCompletat = (p.estat || '').trim().toLowerCase() === 'completat';
+
+      html += '<div class="card-header">';
+      html += '<span class="card-title">' + escapeHtml(p.projecte || '') + '</span>';
+      if (isCompletat) {
+        html += '<span class="badge badge-completat">Completat</span>';
+      } else {
+        html += renderBadgeComplexitat(p.complexitat_restant || '');
+      }
+      html += renderBadgeResp(p.responsable || '');
+      html += '</div>';
+
+      if (p.descripcio) {
+        html += '<div class="card-description">' + escapeHtml(p.descripcio) + '</div>';
+      }
+
+      html += renderCardFooter(p, 'desarxivar');
+      html += '</article>';
+      return html;
+    }
+
+    /* ── Card footer ── */
+    function renderCardFooter(p, action) {
+      var clientAttr = escapeAttr(p.client || '');
+      var projecteAttr = escapeAttr(p.projecte || '');
+
+      var html = '<div class="card-footer">';
+      html += '<span class="card-date">Darrera actualitzaci\u00f3: ' + escapeHtml(p.last_update || '\u2014') + '</span>';
+
+      if (action === 'arxivar') {
+        html += '<button class="btn-archive" onclick="arxivar(\'' + clientAttr + '\',\'' + projecteAttr + '\')">Arxivar</button>';
+      } else {
+        html += '<button class="btn-archive" onclick="desarxivar(\'' + clientAttr + '\',\'' + projecteAttr + '\')">Desarxivar</button>';
+      }
+
+      html += '</div>';
+      return html;
+    }
+
+    /* ── Arxivar / Desarxivar ── */
+    function arxivar(client, projecte) {
+      sendArxivarAction(client, projecte, 'S\u00ed', 'Arxivat correctament');
+    }
+
+    function desarxivar(client, projecte) {
+      sendArxivarAction(client, projecte, 'No', 'Desarxivat correctament');
+    }
+
+    function sendArxivarAction(client, projecte, value, successMsg) {
+      // Update local data immediately
+      for (var i = 0; i < currentData.length; i++) {
+        if (currentData[i].client === client && currentData[i].projecte === projecte) {
+          currentData[i].arxivat = value;
+          break;
+        }
+      }
+      renderFromCache();
+      showToast(successMsg);
+
+      if (MOCK_MODE) return;
+
+      fetch(ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: TOKEN,
+          action: 'arxivar',
+          client: client,
+          projecte: projecte,
+          arxivat: value
+        })
+      }).catch(function() {
+        showToast('Error al connectar amb el servidor');
+      });
+    }
+
+    /* ── Toast ── */
+    function showToast(msg) {
+      var toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('visible');
+      setTimeout(function() {
+        toast.classList.remove('visible');
+      }, 3000);
+    }
+
+    /* ── Badges ── */
+    function renderBadgeComplexitat(value) {
+      var normalized = value.toLowerCase().trim();
+      var cls = 'badge ';
+
+      if (normalized === 'simple') cls += 'badge-simple';
+      else if (normalized === 'mitjana') cls += 'badge-mitjana';
+      else if (normalized === 'complexa') cls += 'badge-complexa';
+      else if (normalized === 'molt complexa') cls += 'badge-molt-complexa';
+      else cls += 'badge-mitjana';
+
+      return '<span class="' + cls + '">' + escapeHtml(value) + '</span>';
+    }
+
+    function renderBadgeResp(name) {
+      var initial = name.trim().charAt(0).toUpperCase();
+      return '<span class="badge badge-resp" title="' + escapeHtml(name) + '">' + initial + '</span>';
+    }
+
+    /* ── Helpers ── */
+    function textToList(text) {
+      if (!text || text.trim() === '') return [];
+      var lines = text.split('\n');
+      var result = [];
+      for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].replace(/^[\s\-\*]+/, '').trim();
+        if (line !== '') result.push(line);
+      }
+      return result;
+    }
+
+    function renderList(items) {
+      var html = '<ul class="section-list">';
+      for (var i = 0; i < items.length; i++) {
+        html += '<li>' + escapeHtml(items[i]) + '</li>';
+      }
+      html += '</ul>';
+      return html;
+    }
+
+    function escapeHtml(str) {
+      var div = document.createElement('div');
+      div.appendChild(document.createTextNode(str));
+      return div.innerHTML;
+    }
+
+    function escapeAttr(str) {
+      return str.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+  </script>
+</body>
+</html>
