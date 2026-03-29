@@ -503,7 +503,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxazDItl_oR50h1-Yojc7ryvwLOtNoociBAlWnXCeLC1NcM9r_L3sTeUWME2X_lmCxjUQ/exec';
+    var ENDPOINT = 'https://script.google.com/macros/s/AKfycbx1N79Kyxzwzu4JOPeEulPTCrqaKgWzoVJiypT8ao0V1tzYdjsQBDbQTlho9rZSN4nzxA/exec';
     var TOKEN = '8818754bdd84239100422531431a1a5f06a4332ab18a14074a496c5936b0daf5';
     var DASHBOARD_PASSWORD = 'quininot';
     var MOCK_MODE = false;
@@ -874,7 +874,7 @@
       var projecteAttr = escapeAttr(p.projecte || '');
 
       var html = '<div class="card-footer">';
-      html += '<span class="card-date">Darrera actualitzaci\u00f3: ' + escapeHtml(p.last_update || '\u2014') + '</span>';
+      html += '<span class="card-date">Darrera actualitzaci\u00f3: ' + escapeHtml(formatDate(p.last_update || '\u2014')) + '</span>';
 
       if (action === 'arxivar') {
         html += '<button class="btn-archive" onclick="arxivar(\'' + clientAttr + '\',\'' + projecteAttr + '\')">Arxivar</button>';
@@ -977,6 +977,18 @@
       var div = document.createElement('div');
       div.appendChild(document.createTextNode(str));
       return div.innerHTML;
+    }
+
+    function formatDate(str) {
+      if (!str || str === '\u2014') return '\u2014';
+      // Si ja ve en format DD/MM/YYYY, retorna tal qual
+      if (/^\d{2}\/\d{2}\/\d{4}$/.test(str.trim())) return str.trim();
+      // Si ve com a string de Date (e.g. "Sun Mar 29 2026 00:00:00 GMT...")
+      var d = new Date(str);
+      if (isNaN(d.getTime())) return str;
+      var dd = ('0' + d.getDate()).slice(-2);
+      var mm = ('0' + (d.getMonth() + 1)).slice(-2);
+      return dd + '/' + mm + '/' + d.getFullYear();
     }
 
     function escapeAttr(str) {
