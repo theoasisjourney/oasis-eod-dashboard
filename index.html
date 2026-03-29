@@ -777,7 +777,7 @@
       html += renderBadgeResp(p.responsable || '');
       html += '</div>';
 
-      if (p.descripcio) {
+      if (p.descripcio && p.descripcio !== 'undefined') {
         html += '<div class="card-description">' + escapeHtml(p.descripcio) + '</div>';
       }
 
@@ -834,7 +834,7 @@
       html += renderBadgeResp(p.responsable || '');
       html += '</div>';
 
-      if (p.descripcio) {
+      if (p.descripcio && p.descripcio !== 'undefined') {
         html += '<div class="card-description">' + escapeHtml(p.descripcio) + '</div>';
       }
 
@@ -859,7 +859,7 @@
       html += renderBadgeResp(p.responsable || '');
       html += '</div>';
 
-      if (p.descripcio) {
+      if (p.descripcio && p.descripcio !== 'undefined') {
         html += '<div class="card-description">' + escapeHtml(p.descripcio) + '</div>';
       }
 
